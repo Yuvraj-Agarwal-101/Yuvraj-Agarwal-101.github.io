@@ -22,12 +22,32 @@
   (S.projects || []).forEach(function (p) {
     var card = el('article', 'card');
     var media = el('div', 'card-media');
-    if (p.image) {
+    if (p.images) {
+      card.classList.add('has-media');
+      var shots = p.images.map(function (src, i) {
+        var im = el('img'); im.src = src; im.alt = p.title + ', image ' + (i + 1); im.loading = 'lazy'; im.hidden = i > 0;
+        media.appendChild(im); return im;
+      });
+      var dots = el('div', 'dots');
+      shots.forEach(function (_, i) {
+        var b = el('button', i ? null : 'on'); b.type = 'button'; b.setAttribute('aria-label', 'Show image ' + (i + 1));
+        b.addEventListener('click', function () {
+          shots.forEach(function (s, k) { s.hidden = k !== i; dots.children[k].className = k === i ? 'on' : ''; });
+        });
+        dots.appendChild(b);
+      });
+      media.appendChild(dots);
+    } else if (p.image) {
+      card.classList.add('has-media');
       var isVideo = /\.(mp4|webm)$/i.test(p.image);
-      var m = el(isVideo ? 'video' : 'img'); m.src = p.image;
-      if (isVideo) { m.muted = true; m.loop = true; m.autoplay = !reduceMotion; m.playsInline = true; }
-      else { m.alt = p.title; m.loading = 'lazy'; }
+      var m = el(isVideo ? 'video' : 'img');
+      if (isVideo) {
+        m.muted = true; m.loop = true; m.playsInline = true; m.controls = true; m.preload = 'none';
+        m.poster = p.image.replace(/\.\w+$/, '.jpg'); m.setAttribute('aria-label', p.title + ' video');
+      } else { m.alt = p.title; m.loading = 'lazy'; }
+      m.src = p.image;
       media.appendChild(m);
+      if (p.note) media.appendChild(el('span', 'note', p.note));
     } else if (p.stat) {
       media.appendChild(el('strong', null, p.stat)); media.appendChild(el('span', null, p.statLabel));
     }
@@ -48,9 +68,52 @@
     card.appendChild(media); card.appendChild(body);
     grid.appendChild(card);
   });
-  function slide(dir) { grid.scrollBy({ left: dir * (grid.firstElementChild.offsetWidth + 16), behavior: reduceMotion ? 'auto' : 'smooth' }); }
-  document.getElementById('prev').addEventListener('click', function () { slide(-1); });
-  document.getElementById('next').addEventListener('click', function () { slide(1); });
+  // ---------- Spotlight carousel: the centred card is lit, the rest recede ----------
+  var cards = [].slice.call(grid.children), current = -1, onScreen = false;
+  var pager = document.getElementById('pager'), count = document.getElementById('count');
+  cards.forEach(function (c, i) {
+    var b = el('button'); b.type = 'button'; b.setAttribute('aria-label', 'Show ' + c.querySelector('h3').textContent);
+    b.addEventListener('click', function () { go(i); }); pager.appendChild(b);
+    // clicking a dimmed card brings it into the spotlight
+    c.addEventListener('click', function (e) { if (i !== current) { e.preventDefault(); go(i); } }, true);
+  });
+  function go(i) {
+    var c = cards[(i + cards.length) % cards.length];
+    grid.scrollTo({ left: c.offsetLeft - (grid.clientWidth - c.offsetWidth) / 2, behavior: reduceMotion ? 'auto' : 'smooth' });
+    spotlight((i + cards.length) % cards.length);
+  }
+  function playActive() {
+    cards.forEach(function (c, i) {
+      var v = c.querySelector('video'); if (!v) return;
+      if (i === current && onScreen && !reduceMotion) { var p = v.play(); if (p) p.catch(function () {}); }
+      else v.pause();
+    });
+  }
+  function spotlight(i) {
+    if (i === current) return;
+    current = i;
+    cards.forEach(function (c, k) { c.classList.toggle('active', k === i); pager.children[k].className = k === i ? 'on' : ''; });
+    count.textContent = (i + 1) + ' / ' + cards.length;
+    playActive();
+  }
+  var settle;
+  grid.addEventListener('scroll', function () {
+    clearTimeout(settle);
+    settle = setTimeout(function () {
+      var mid = grid.scrollLeft + grid.clientWidth / 2, best = 0, dist = Infinity;
+      cards.forEach(function (c, k) { var d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < dist) { dist = d; best = k; } });
+      spotlight(best);
+    }, 90);
+  }, { passive: true });
+  grid.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); go(current + (e.key === 'ArrowRight' ? 1 : -1)); }
+  });
+  document.getElementById('prev').addEventListener('click', function () { go(current - 1); });
+  document.getElementById('next').addEventListener('click', function () { go(current + 1); });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) { onScreen = es[0].intersectionRatio >= 0.35; playActive(); }, { threshold: [0, 0.35] }).observe(grid);
+  }
+  spotlight(0);
 
   var tl = document.getElementById('timeline');
   (S.experience || []).forEach(function (x) {
@@ -104,7 +167,7 @@
   document.getElementById('year').textContent = new Date().getFullYear();
 
   // ---------- Hero: rotate what I build ----------
-  var words = ['drone swarms', 'flight controllers', 'underwater robots', 'racing drones'], w = 0;
+  var words = ['drone swarms', 'flight controllers', 'underwater robots'], w = 0;
   var rot = document.getElementById('rotate');
   if (!reduceMotion) setInterval(function () {
     rot.classList.add('out');
@@ -126,136 +189,4 @@
     }, { threshold: 0.12 });
     items.forEach(function (n) { io.observe(n); });
   } else { items.forEach(function (n) { n.classList.add('in'); }); }
-
-  // ---------- Hero: an autonomous drone that senses and decides ----------
-  // Sense: range rays detect obstacles. Decide: steer toward goal, away from
-  // obstacles. Act: update velocity/position. Goal = cursor, else wander.
-  var canvas = document.getElementById('hero-canvas');
-  var ctx = canvas.getContext('2d');
-  var W, H, dpr;
-  var css = function (n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); };
-  var mouse = { x: null, y: null, t: 0 };
-  var obstacles = [], agent, goal, trail = [];
-  var RAYS = 9, FOV = Math.PI * 0.9, RANGE = 80;
-
-  function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var r = canvas.getBoundingClientRect();
-    W = r.width; H = r.height;
-    canvas.width = W * dpr; canvas.height = H * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    init();
-  }
-  function init() {
-    var n = Math.max(4, Math.round(W * H / 40000));
-    obstacles = [];
-    for (var i = 0; i < n; i++) {
-      obstacles.push({
-        x: Math.random() * W, y: Math.random() * H, r: 12 + Math.random() * 20,
-        vx: (Math.random() - .5) * .25, vy: (Math.random() - .5) * .25
-      });
-    }
-    agent = { x: W * .2, y: H * .5, vx: 1, vy: 0, a: 0 };
-    goal = { x: W * .7, y: H * .5 };
-    trail = [];
-  }
-
-  // distance along a ray to the nearest obstacle (null if none within RANGE)
-  function cast(x, y, ang) {
-    var best = RANGE, dx = Math.cos(ang), dy = Math.sin(ang);
-    for (var i = 0; i < obstacles.length; i++) {
-      var o = obstacles[i], fx = o.x - x, fy = o.y - y;
-      var proj = fx * dx + fy * dy;
-      if (proj < 0) continue;
-      var perp2 = fx * fx + fy * fy - proj * proj;
-      if (perp2 > o.r * o.r) continue;
-      var d = proj - Math.sqrt(o.r * o.r - perp2);
-      if (d > 0 && d < best) best = d;
-    }
-    return best;
-  }
-
-  function step() {
-    var now = performance.now();
-    // goal: cursor if recently moved, otherwise wander between waypoints
-    if (mouse.x != null && now - mouse.t < 3000) { goal.x = mouse.x; goal.y = mouse.y; }
-    else if (Math.hypot(goal.x - agent.x, goal.y - agent.y) < 40) {
-      goal.x = 60 + Math.random() * (W - 120); goal.y = 60 + Math.random() * (H - 120);
-    }
-    obstacles.forEach(function (o) {
-      o.x += o.vx; o.y += o.vy;
-      if (o.x < -o.r) o.x = W + o.r; if (o.x > W + o.r) o.x = -o.r;
-      if (o.y < -o.r) o.y = H + o.r; if (o.y > H + o.r) o.y = -o.r;
-    });
-
-    // SENSE + DECIDE
-    var heading = Math.atan2(agent.vy, agent.vx);
-    var toGoal = Math.atan2(goal.y - agent.y, goal.x - agent.x);
-    var steer = Math.atan2(Math.sin(toGoal - heading), Math.cos(toGoal - heading)) * 0.9;
-    agent.rays = [];
-    for (var i = 0; i < RAYS; i++) {
-      var off = -FOV / 2 + (FOV * i) / (RAYS - 1);
-      var d = cast(agent.x, agent.y, heading + off);
-      agent.rays.push({ off: off, d: d });
-      if (d < RANGE) steer -= Math.sign(off || 0.01) * (1 - d / RANGE) * 2.2;  // turn away from near hits
-    }
-    // ACT
-    var speed = 1.8;
-    heading += Math.max(-0.08, Math.min(0.08, steer * 0.08));
-    agent.vx = Math.cos(heading) * speed; agent.vy = Math.sin(heading) * speed;
-    agent.x += agent.vx; agent.y += agent.vy;
-    if (agent.x < 0 || agent.x > W || agent.y < 0 || agent.y > H) { // keep in view
-      agent.x = Math.max(0, Math.min(W, agent.x)); agent.y = Math.max(0, Math.min(H, agent.y));
-      heading += Math.PI * 0.6; agent.vx = Math.cos(heading); agent.vy = Math.sin(heading);
-    }
-    trail.push({ x: agent.x, y: agent.y }); if (trail.length > 90) trail.shift();
-  }
-
-  function draw() {
-    var accent = css('--accent'), muted = css('--muted'), line = css('--line');
-    ctx.clearRect(0, 0, W, H);
-    // obstacles
-    obstacles.forEach(function (o) {
-      ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 6.283);
-      ctx.fillStyle = line; ctx.globalAlpha = .55; ctx.fill();
-      ctx.globalAlpha = .9; ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.stroke();
-    });
-    ctx.globalAlpha = 1;
-    // trail
-    ctx.beginPath();
-    trail.forEach(function (p, i) { i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
-    ctx.strokeStyle = accent; ctx.globalAlpha = .45; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1;
-    // sensor rays
-    var h = Math.atan2(agent.vy, agent.vx);
-    (agent.rays || []).forEach(function (r) {
-      var a = h + r.off;
-      ctx.beginPath(); ctx.moveTo(agent.x, agent.y);
-      ctx.lineTo(agent.x + Math.cos(a) * r.d, agent.y + Math.sin(a) * r.d);
-      ctx.strokeStyle = r.d < RANGE ? css('--text') : muted; ctx.globalAlpha = r.d < RANGE ? .85 : .3; ctx.lineWidth = 1; ctx.stroke();
-    });
-    ctx.globalAlpha = 1;
-    // goal
-    ctx.beginPath(); ctx.arc(goal.x, goal.y, 7, 0, 6.283); ctx.strokeStyle = accent; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.beginPath(); ctx.arc(goal.x, goal.y, 2, 0, 6.283); ctx.fillStyle = accent; ctx.fill();
-    // drone (triangle)
-    ctx.save(); ctx.translate(agent.x, agent.y); ctx.rotate(h);
-    ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-7, 6); ctx.lineTo(-4, 0); ctx.lineTo(-7, -6); ctx.closePath();
-    ctx.fillStyle = accent; ctx.fill(); ctx.restore();
-  }
-
-  var running = true, raf;
-  function loop() { if (running) { step(); draw(); } raf = requestAnimationFrame(loop); }
-
-  window.addEventListener('resize', resize);
-  window.addEventListener('mousemove', function (e) {
-    var r = canvas.getBoundingClientRect();
-    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouse.t = performance.now(); }
-  });
-  // pause when hero is off-screen to save battery
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(function (es) { running = es[0].isIntersecting; }).observe(canvas);
-  }
-  resize();
-  if (reduceMotion) { for (var k = 0; k < 120; k++) step(); draw(); document.getElementById('hero-hint').hidden = true; }
-  else loop();
 })();
