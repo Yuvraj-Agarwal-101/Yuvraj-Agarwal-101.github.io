@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yuvraj Agarwal — Autonomy &amp; Robotics</title>
+  <meta name="description" content="Aerospace engineering student at the University of Illinois building autonomous systems that sense, decide, and act.">
+  <meta property="og:title" content="Yuvraj Agarwal — Autonomy &amp; Robotics">
+  <meta property="og:description" content="Building systems that sense, decide, and act.">
+  <meta name="theme-color" content="#111111">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Mono:wght@400;500;700&family=Open+Sans:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=15">
+  <script>try { var t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav wrap">
+    <a class="brand" href="#top">Autonomy<br>&amp; Robotics</a>
+    <nav aria-label="Primary">
+      <a href="#about">About</a>
+      <a href="#projects">Projects</a>
+      <a href="#work">Work</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <a class="pill pill-line" href="assets/resume.pdf" target="_blank" rel="noopener">Resume ↗</a>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" id="top">
+      <span class="ring ring-hero" aria-hidden="true"></span>
+      <div class="hero-text">
+        <h1><span class="h-line">Yuvraj</span><span class="h-line h-right">Agarwal</span></h1>
+        <p class="hero-note">Aerospace engineering + CS minor at Illinois.<br>I build <em id="rotate">drone swarms</em><br>that think for themselves.</p>
+        <a class="hero-cta" href="#projects"><span class="pill pill-solid">Projects</span><span class="round">→</span></a>
+        <div class="socials" data-links></div>
+      </div>
+      <figure class="tile t-photo" id="photo">
+        <svg id="me" viewBox="0 0 1337 2000" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Yuvraj Agarwal at sunset in front of a roller coaster loop">
+          <defs>
+            <clipPath id="window"><rect id="win" x="-999" y="-999" width="440" height="440"/></clipPath>
+          </defs>
+          <image href="assets/me-bw.jpg" width="1337" height="2000"/>
+          <rect width="1337" height="2000" fill="#000" opacity=".4" clip-path="url(#window)"/>
+          <image href="assets/me-features.png" width="1337" height="2000" preserveAspectRatio="none" clip-path="url(#window)"/>
+          <g class="boxes" clip-path="url(#window)">
+            <rect x="490" y="648" width="262" height="272"/><text x="490" y="636">PERSON</text>
+            <rect x="695" y="190" width="505" height="745"/><text x="695" y="178">COASTER LOOP</text>
+          </g>
+          <g id="sensor" visibility="hidden">
+            <path d="M0 60V0H60 M380 0H440V60 M440 380V440H380 M60 440H0V380 M205 220H235 M220 205V235"/>
+            <text id="readout" x="0" y="482"></text>
+          </g>
+          <path id="loop" pathLength="1" d="M842 915 C790 800 757 660 760 520 C765 360 850 215 945 212 C1050 215 1148 420 1160 620 C1164 680 1160 730 1150 775"/>
+          <g class="steps">
+            <g><circle cx="760" cy="520" r="11"/><text x="725" y="480" text-anchor="end">SENSE</text></g>
+            <g><circle cx="945" cy="212" r="11"/><text x="945" y="165" text-anchor="middle">DECIDE</text></g>
+            <g><circle cx="1157" cy="580" r="11"/><text x="1195" y="545">ACT</text></g>
+          </g>
+          <path class="drone" d="M30 0 L-20 18 L-10 0 L-20 -18 Z">
+            <animateMotion dur="5s" begin="0s" repeatCount="indefinite" rotate="auto"><mpath href="#loop"/></animateMotion>
+          </path>
+        </svg>
+        <figcaption>Hover or tap: machine vision</figcaption>
+      </figure>
+      <ul class="stats">
+        <li><b>70+</b><span>drone swarm I wrote the onboard flight controller for</span></li>
+        <li><b>70.4%</b><span>fewer collisions with my hybrid swarm controller</span></li>
+        <li><b>#44</b><span>of 600+ teams, Open Agent Hackathon 2026</span></li>
+      </ul>
+    </section>
+
+    <section class="bento wrap" aria-label="Overview">
+      <div class="tile t-me">
+        <span class="label">Hello, I'm Yuvraj</span>
+        <p class="me-text">A junior in aerospace engineering who loves robots, drones and software that makes its own calls.</p>
+        <a class="pill pill-line" href="#about">More about me →</a>
+      </div>
+      <div class="tile t-sim">
+        <canvas id="hero-canvas" aria-hidden="true"></canvas>
+        <div class="tile-top"><span>Move or tap</span></div>
+        <p class="tile-big" id="hero-hint">Try my drone sim</p>
+      </div>
+      <div class="tile t-status">
+        <span class="label">Status</span>
+        <p class="tile-big"><i class="dot"></i><span id="status"></span></p>
+        <p class="clock"><span id="clock">--:--</span> in Urbana, IL</p>
+      </div>
+      <button class="tile t-theme" id="theme-toggle">
+        <span class="sun" aria-hidden="true">◐</span><span class="label">Switch theme</span>
+      </button>
+      <a class="tile t-hello" href="#contact">
+        <span class="label">Say hello</span><span class="tile-big">Let's build something</span><span class="arrow">↗</span>
+      </a>
+    </section>
+
+    <section id="projects" class="section">
+      <div class="wrap head">
+        <h2>Projects</h2>
+        <div class="car-nav">
+          <button class="round round-line" id="prev" aria-label="Previous project">←</button>
+          <button class="round round-line" id="next" aria-label="Next project">→</button>
+        </div>
+      </div>
+      <div id="project-grid" class="carousel" tabindex="0" aria-label="Projects"></div>
+    </section>
+
+    <section id="about" class="section wrap">
+      <span class="ring ring-about" aria-hidden="true"></span>
+      <div class="intro">
+        <p class="crumb">…/About me…</p>
+        <p class="intro-text">Hello! I'm Yuvraj, studying <em>aerospace engineering with a CS minor</em> at the University of Illinois. I work on <em>controls, swarms and autonomy</em>: from flight controllers to perception pipelines.</p>
+      </div>
+      <div id="skills-grid" class="stack"></div>
+    </section>
+
+    <section id="work" class="section">
+      <div class="wrap"><h2 class="right">Work</h2></div>
+      <ol id="timeline" class="rows"></ol>
+    </section>
+
+    <section id="contact" class="section wrap contact">
+      <p class="crumb">…/Contact…</p>
+      <h2>Let's talk.</h2>
+      <p>Open to internships and roles in <em>robotics, autonomy and software engineering</em>.</p>
+      <div class="socials" data-links data-email></div>
+    </section>
+  </main>
+
+  <footer class="footer wrap">
+    <span>© <span id="year"></span> Yuvraj Agarwal</span>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+
+  <script src="js/content.js?v=15"></script>
+  <script src="js/main.js?v=15"></script>
+</body>
+</html>
